@@ -7,7 +7,7 @@ import torch
 import cv2
 import numpy as np
 import imagehash
-from PIL import Image
+from PIL import Image, ImageStat
 from transformers import CLIPProcessor, CLIPModel
 from datetime import datetime
 import notifications_manager as nm
@@ -61,13 +61,11 @@ def setup_logging():
         ]
     )
 
-def is_grayscale(image_path):
+def is_grayscale(img_pil):
     try:
-        img = cv2.imread(image_path)
-        if img is None: return False
-        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-        mean_saturation = np.mean(hsv[:, :, 1])
-        return mean_saturation < 20
+        if img_pil.mode == "L": return True
+        stat = ImageStat.Stat(img_pil.convert("HSV"))
+        return stat.mean[1] < 20 # Mean saturation
     except:
         return False
 
@@ -90,10 +88,11 @@ def main():
 
     # 2. Load Model
     try:
-        logging.info("Loading CLIP model (openai/clip-vit-base-patch32)...")
+        logging.info("Loading CLIP model (openai/clip-vit-large-patch14)...")
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(device)
-        processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+        if torch.cuda.is_available(): torch.backends.cudnn.benchmark = True
+        model = CLIPModel.from_pretrained("openai/clip-vit-large-patch14").to(device)
+        processor = CLIPProcessor.from_pretrained("openai/clip-vit-large-patch14")
         
         # Pre-compute text features
         # Use domain-specific CLIP prompts for better accuracy
@@ -134,14 +133,14 @@ def main():
         for img_path in batch_paths:
             filename = os.path.basename(img_path)
             try:
-                if is_grayscale(img_path):
-                    # Ensure REJECTED_DIR exists before copying
-                    os.makedirs(REJECTED_DIR, exist_ok=True)
-                    shutil.copy2(img_path, os.path.join(REJECTED_DIR, filename))
-                    logging.info(f"Rejected {filename}: Grayscale")
-                    continue
-                
                 with Image.open(img_path) as img:
+                    if is_grayscale(img):
+                        # Ensure REJECTED_DIR exists before copying
+                        os.makedirs(REJECTED_DIR, exist_ok=True)
+                        shutil.copy2(img_path, os.path.join(REJECTED_DIR, filename))
+                        logging.info(f"Rejected {filename}: Grayscale")
+                        continue
+                    
                     w, h = img.size
                     rel_path = os.path.relpath(img_path, INPUT_DIR)
                     # Extract domain from the path, assuming INPUT_DIR/domain/subcategory/file.jpg
@@ -172,12 +171,13 @@ def main():
 
         # BATCH INFERENCE
         try:
-            images = [Image.open(p) for p in valid_batch]
+            images = [Image.open(p).convert("RGB") for p in valid_batch]
             inputs = processor(images=images, return_tensors="pt", padding=True).to(device)
             
             with torch.no_grad():
-                outputs = model(**inputs, **text_inputs)
-                probs = outputs.logits_per_image.softmax(dim=1)
+                with torch.autocast(device_type="cuda" if torch.cuda.is_available() else "cpu", enabled=torch.cuda.is_available()):
+                    outputs = model(**inputs, **text_inputs)
+                    probs = outputs.logits_per_image.softmax(dim=1)
                 
             # Process results for each image in batch
             for idx, img_path in enumerate(valid_batch):

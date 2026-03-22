@@ -13,6 +13,7 @@ export default function StudioPage() {
   const [minConf, setMinConf] = useState(0);
   const [maxConf, setMaxConf] = useState(1);
   const [approving, setApproving] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const current = index >= 0 && index < queue.length ? queue[index] : null;
 
@@ -61,7 +62,25 @@ export default function StudioPage() {
     setApproving(false);
   };
 
-  const skip = () => setIndex(i => i + 1);
+  const prev = () => setIndex(i => Math.max(0, i - 1));
+  const next = () => setIndex(i => i + 1);
+
+  const handleAction = async (action: "reject" | "relabel") => {
+    if (!current) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/studio/action", { 
+        method: "POST", 
+        headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ url: current.url, action }) 
+      });
+      if (res.ok) setIndex(i => i + 1); // Move next directly after action
+      else alert("Action failed");
+    } catch { 
+      alert(`Error during ${action}`); 
+    }
+    setActionLoading(false);
+  };
 
   const launchLabelImg = async () => {
     try {
@@ -158,14 +177,29 @@ export default function StudioPage() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <button className="btn btn-primary" onClick={approve} disabled={approving || !current || aiStatus === "loading"} title="Boxes approve karein aur agali image load ho — .txt save hogi">
+            <button className="btn btn-primary" onClick={approve} disabled={approving || actionLoading || !current || aiStatus === "loading"} title="Boxes approve karein aur agali image load ho — .txt save hogi">
               {approving ? "Saving..." : "✅ Approve & Next"}
             </button>
-            <button className="btn btn-secondary" onClick={skip} disabled={!current} title="Is image ko skip karein aur agali file dekhein">
-              ⏭ Skip Image
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={prev} disabled={index <= 0 || !current} title="Pichli image par wapas jayein">
+                ⏪ Previous
+              </button>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={next} disabled={!current} title="Bina save kiye is image ko aage badhayein">
+                Next ⏩
+              </button>
+            </div>
+            
+            <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "5px 0" }} />
+            
+            <button className="btn btn-danger" onClick={() => handleAction("reject")} disabled={actionLoading || approving || !current} title="Is image ko directly reject folder mein dal dein">
+              {actionLoading ? "Processing..." : "🗑️ Reject Image"}
             </button>
-            <hr style={{ border: 0, borderTop: "1px solid var(--border)" }} />
-            <button className="btn btn-yolo" onClick={launchLabelImg} title="Desktop LabelImg app launch karein for manual bounding box creation">
+            <button className="btn btn-warning" onClick={() => handleAction("relabel")} disabled={actionLoading || approving || !current} title="Label galat hai? Isko AI relabeling ke liye process karein">
+              {actionLoading ? "Processing..." : "🔄 Flag for Re-label"}
+            </button>
+
+            <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "5px 0" }} />
+            <button className="btn btn-yolo" onClick={launchLabelImg} disabled={actionLoading} title="Desktop LabelImg app launch karein for manual bounding box creation">
               🖥️ Open in LabelImg
             </button>
           </div>

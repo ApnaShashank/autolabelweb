@@ -599,8 +599,21 @@ def api_studio_predict():
         if yolo_model is None:
             from ultralytics import YOLO
             import categories_config as cfg
-            yolo_model = YOLO("yolov8s-world.pt")
-            yolo_model.set_classes(cfg.get_flat_categories())
+            
+            # Active Learning Flywheel Integration
+            custom_weights = "runs/detect/train/weights/best.pt"
+            demo_weights = "runs/coco_demo/weights/best.pt"
+            
+            if os.path.exists(custom_weights):
+                app.logger.info(f"Loading custom trained YOLO weights: {custom_weights}")
+                yolo_model = YOLO(custom_weights)
+            elif os.path.exists(demo_weights):
+                app.logger.info(f"Loading demo COCO trained YOLO weights: {demo_weights}")
+                yolo_model = YOLO(demo_weights)
+            else:
+                app.logger.info("Loading Zero-Shot YOLOv8-World model")
+                yolo_model = YOLO("yolov8s-world.pt")
+                yolo_model.set_classes(cfg.get_flat_categories())
             
         results = yolo_model.predict(str(local_path), conf=0.05, verbose=False)
 
@@ -647,6 +660,47 @@ def api_studio_submit():
             shutil.copy2(src_path, YOLO_IMG_DIR / filename)
 
     return jsonify({"status": "success"})
+
+
+@app.route("/api/studio/action", methods=["POST"])
+def api_studio_action():
+    data = request.json or {}
+    url = data.get("url")
+    action = data.get("action")
+    
+    if not url or not action: return jsonify({"error": "Invalid request"}), 400
+    
+    filename = os.path.basename(url)
+    
+    # Resolve source path
+    parts = url.strip("/").split("/")
+    if parts[0] == "images":
+        src_path = LABELED_DIR / "/".join(parts[1:])
+        if not src_path.exists():
+            src_path = DATASET_DIR / "/".join(parts[1:])
+    else:
+        return jsonify({"error": "Invalid URL"}), 400
+        
+    if not src_path.exists(): return jsonify({"error": "Image not found"}), 404
+    
+    import shutil
+    try:
+        if action == "reject":
+            dest_dir = LABELED_DIR / "rejected"
+            os.makedirs(dest_dir, exist_ok=True)
+            shutil.move(str(src_path), str(dest_dir / filename))
+            return jsonify({"status": "rejected"})
+        elif action == "relabel":
+            dest_dir = DATASET_DIR / "relabel_queue"
+            os.makedirs(dest_dir, exist_ok=True)
+            shutil.move(str(src_path), str(dest_dir / filename))
+            return jsonify({"status": "relabel"})
+        else:
+            return jsonify({"error": "Unknown action"}), 400
+    except Exception as e:
+        app.logger.error(f"Studio Action Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
 
 
 # ─── Training API ─────────────────────────────────────────────────────────────
