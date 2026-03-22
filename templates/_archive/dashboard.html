@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoLabel — Multi-Domain Pipeline</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <!-- ─── Sidebar ─────────────────────────────────────────── -->
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">🏷️</div>
+            <div>
+              <h1 title="AutoLabel System">AutoLabel</h1>
+              <p title="System jo practically automatically dataset banata hai">Data Labeling Platform</p>
+            </div>
+          </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+          <div class="nav-section-label">Main</div>
+          <a href="#" class="nav-item active" title="System ka overall dashboard dekhne ke liye yaha click kare"><span class="nav-icon">📊</span> Overview</a>
+          
+          <div class="nav-section-label">Applications</div>
+          <a href="/explorer" class="nav-item" title="Poore dataset structure me download aur reject ki gai saari images grid view me browse karein."><span class="nav-icon">🔍</span> Gallery Explorer</a>
+          <a href="/studio" class="nav-item" title="Ek-ek file ka live YOLO extraction inspect karne k liye dedicated environment."><span class="nav-icon">🖌️</span> Review Studio</a>
+          
+          <div class="nav-section-label">Dashboard View</div>
+          <a href="#stats-anchor" class="nav-item" title="Stats aur progress compare karne ke liye"><span class="nav-icon">📈</span> Analytics</a>
+          <a href="#pipeline-anchor" class="nav-item" title="AI tasks aur workflows ko start/stop karne ka central control panel"><span class="nav-icon">🎮</span> Pipeline Maker</a>
+          <a href="#yolo-anchor" class="nav-item" title="YOLO AI model use karke object detection dekhne ka feature"><span class="nav-icon">🎯</span> YOLO Detections</a>
+          
+          <div class="nav-section-label">System</div>
+          <a href="#health-anchor" class="nav-item" title="Check kariye ki API keys aur storage folders theek kaam kar rahe hai ya nhi"><span class="nav-icon">🛡️</span> API Health</a>
+          <a href="#logs-anchor" class="nav-item" title="Background me kya scripts run ho rahi hai, uska live logs yaha dikhega"><span class="nav-icon">📜</span> System Logs</a>
+        </nav>
+        
+        <div class="sidebar-footer">
+          <div class="pipeline-status" title="Pipeline script ka live status dikhaata hai. Agar chal raha hai to running dikhega.">
+            <div class="pipeline-dot" id="pipeline-status-dot"></div>
+            <div class="pipeline-label">Pipeline Status<strong id="pipeline-badge">Idle</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ─── Main Content ────────────────────────────────────── -->
+      <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+          <div class="topbar-title" title="Aapke workflow aur system ka status grid">Dashboard Overview</div>
+          <div class="topbar-right">
+            <div class="time-display" id="clock" title="PCP Live Time">00:00:00</div>
+            <div class="notif-wrapper" id="notif-trigger" title="System alerts aur notifications yaha aayengi, agar koi error aata hai to yaha dikhega.">
+              <div class="notif-bell">🔔</div>
+              <div class="notif-badge" id="notif-badge">0</div>
+              
+              <div class="notif-drawer" id="notif-drawer">
+                <div class="notif-header">
+                  <span>System Alerts</span>
+                  <span class="clear-all" onclick="clearNotifs(event)">Clear All</span>
+                </div>
+                <div class="notif-list" id="notif-list">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="page-body">
+          <!-- Stats Row -->
+          <div class="stats-row" id="stats-anchor">
+            <div class="stat-card accent-blue" title="Kitne raw, unlabeled images aapke local 'dataset' folder me download huye hain.">
+              <div class="stat-icon">📦</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-raw">—</span>
+                <span class="stat-label">Raw Images</span>
+              </div>
+            </div>
+            <div class="stat-card accent-green" title="Kitne images AI dwara successfully label (validate) ho chuke hain as correct target.">
+              <div class="stat-icon">✅</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-labeled">—</span>
+                <span class="stat-label">Accepted</span>
+              </div>
+            </div>
+            <div class="stat-card accent-yellow" title="In images ka AI confidence score kam tha, ye human manual review ke liye 'review_queue' me padi hain.">
+              <div class="stat-icon">👁️</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-review">—</span>
+                <span class="stat-label">Review Queue</span>
+              </div>
+            </div>
+            <div class="stat-card accent-red" title="CLIP dwara reject ki gayi irrelevant images (e.g. fashion data mein car ki image).">
+              <div class="stat-icon">❌</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-rejected">—</span>
+                <span class="stat-label">Rejected</span>
+              </div>
+            </div>
+            <div class="stat-card accent-purple" title="Kitni successfully-labeled images, cloud platform Roboflow me model training ke liye bhej di gayi hain.">
+              <div class="stat-icon">☁️</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-uploaded">—</span>
+                <span class="stat-label">Roboflow</span>
+              </div>
+            </div>
+            <div class="stat-card accent-indigo" title="System kitne alag-alag industries (Jaise Medical, Retail, Law) aur categories detect kar raha hai.">
+              <div class="stat-icon">🌐</div>
+              <div class="stat-info">
+                <span class="stat-value" id="stat-domains">—</span>
+                <span class="stat-label">Domain Areas</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Grid (Domains & Controls) -->
+          <div class="section-grid" id="pipeline-anchor">
+            <div class="section-col">
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title" title="Aapke dwara set kiye gaye alag alag dataset domains ka progress dekhe"><span class="title-icon">🌐</span> Domain Coverage</h2>
+                </div>
+                <div class="card-body">
+                  <div class="domain-list" id="domain-list">
+                    <p class="loading">Loading domains...</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="section-col">
+              <!-- Pipeline Controls -->
+              <div class="card controls-card">
+                <div class="card-header" title="Yaha se aap apne AI agent script ko start ya stop kar sakte hain.">
+                  <h2 class="card-title"><span class="title-icon">🎮</span> Pipeline Execution</h2>
+                </div>
+                <div class="card-body">
+                  <div class="scope-row" title="Specific domain set karein jiske upar pipeline chalana hai (ya 'All' rakhein sabke liye).">
+                    <label>Target Domain:</label>
+                    <select id="domain-scope">
+                      <option value="">All Domains</option>
+                    </select>
+                  </div>
+                  <div class="btn-grid">
+                    <button class="btn btn-primary btn-full" onclick="startPipeline('full')" title="A2Z Pipeline: Images internet se scrape karega, autolabel karega, aur dataset folder ready karega.">
+                      ▶ Run Full Pipeline (Scrape + Generate)
+                    </button>
+                    <button class="btn btn-secondary" onclick="startPipeline('label')" title="Sirf un raw images ko label karega jo previously download ho chuki hain without new downloads.">
+                      🏷️ Trigger Auto-Label
+                    </button>
+                    <button class="btn btn-secondary" onclick="startPipeline('upload')" title="Sabhi verified labeled data ko Roboflow (server) par sync karega.">
+                      ☁️ Upload to Roboflow
+                    </button>
+                    <button class="btn btn-yolo" onclick="startPipeline('yolo')" title="Zero-Shot YOLO-World AI model trigger karega object detect karne ke liye bounding boxes banayega.">
+                      🎯 YOLO Detect Objects
+                    </button>
+                    <button class="btn btn-danger" onclick="stopPipeline()" title="Koi vi active script execution ko forcefully stop/kill karne ke liye ise dabayein.">
+                      ⏹ Force Stop
+                    </button>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Confidence Chart -->
+              <div class="card">
+                <div class="card-header" title="Model ki certainty ko track karne ke liye visual distribution chart.">
+                  <h2 class="card-title"><span class="title-icon">📊</span> Label Reliability</h2>
+                </div>
+                <div class="card-body">
+                  <div class="bar-chart">
+                    <div class="bar-row" title="High confidence: 85% se upar match hui class ke images ki ginti.">
+                      <span class="bar-label">High Confidence</span>
+                      <div class="bar-track"><div class="bar-fill green" id="bar-high" style="width: 0%"></div></div>
+                      <span class="bar-count" id="count-high">0</span>
+                    </div>
+                    <div class="bar-row" title="Medium confidence (65%-85%): Ye OpenAI Vision model ya manual reviewer ke paas verify hone jayengi.">
+                      <span class="bar-label">Needs GPT Vision</span>
+                      <div class="bar-track"><div class="bar-fill yellow" id="bar-med" style="width: 0%"></div></div>
+                      <span class="bar-count" id="count-med">0</span>
+                    </div>
+                    <div class="bar-row" title="Low confidence: 65% se neechay wali files jinko turant reject kar diya gaya.">
+                      <span class="bar-label">Rejected / Low</span>
+                      <div class="bar-track"><div class="bar-fill red" id="bar-low" style="width: 0%"></div></div>
+                      <span class="bar-count" id="count-low">0</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Activity & System Grid -->
+          <div class="section-grid" id="health-anchor">
+            <!-- Activity Feed -->
+            <div class="card">
+              <div class="card-header" title="Jo images currently filter/label ho rahi hain unki list aur predictions dekhye">
+                <h2 class="card-title"><span class="title-icon">⏱</span> Live Activity</h2>
+              </div>
+              <div class="card-body" style="padding: 10px;">
+                <div class="activity-feed" id="activity-feed">
+                  <p class="loading">Awaiting pipeline start...</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="section-col" id="logs-anchor">
+              <!-- Logs -->
+              <div class="card">
+                <div class="card-header" title="Console view: Terminal output ko browser mein padhne ka feature">
+                  <h2 class="card-title"><span class="title-icon">📜</span> System Console</h2>
+                  <div class="log-controls">
+                    <select id="log-source" onchange="loadLogs()" title="Jo process log padhna hai vo stream select karein">
+                      <option value="generation">Scraping</option>
+                      <option value="labeling">Classification</option>
+                      <option value="roboflow">Uploading</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="card-body" style="padding: 10px;">
+                  <pre class="log-view" id="log-view" title="Live technical text logs print ho rahe hain...">Initializing logs...</pre>
+                </div>
+              </div>
+              
+              <!-- System Health -->
+              <div class="card">
+                <div class="card-header" title="Check connection status: Kaunse APIs configured hain block/usage dekhne ke liye">
+                  <h2 class="card-title"><span class="title-icon">🛡️</span> Environment Health</h2>
+                </div>
+                <div class="card-body">
+                  <div class="health-grid">
+                    <div>
+                      <div class="health-section-label">API Integrations</div>
+                      <div class="api-grid" id="api-status-grid"></div>
+                    </div>
+                    <div>
+                      <div class="health-section-label" title="Live disk reading: Local folder sizes check ho rhi">Folder Structure</div>
+                      <div class="folder-list" id="folder-status-list"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- YOLO Viewer -->
+          <div class="yolo-section" id="yolo-anchor">
+            <div class="yolo-header" title="Yaha aap specifically AutoDetect parameters waale object bounds direct dekh sakte hain, just like CVAT ya Roboflow.">
+              <div class="yolo-header-left">
+                <span class="yolo-icon">🎯</span>
+                <div>
+                  <h2>Zero-Shot Object Detection (Local YOLO)</h2>
+                  <p>Bounding boxes are natively rendered via HTML5. No external tools required.</p>
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap: 14px;">
+                <span class="yolo-stats-badge" id="yolo-stats-badge">Loading...</span>
+                <button class="btn btn-primary" onclick="loadYOLOViewer()" title="Viewer canvas ko manual tarike se refresh kare">⟳ Refresh Viewer</button>
+              </div>
+            </div>
+            <div class="yolo-grid" id="yolo-grid">
+              <div class="yolo-empty">Run the 'YOLO Detect Objects' pipeline to stream bounding boxes here.</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ─── Modals ──────────────────────────────────────────────── -->
+    
+    <!-- Subcategories Grid -->
+    <div class="modal-overlay" id="subcats-modal" onclick="closeSubcatsModal()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 id="subcats-title"></h3>
+        <div class="subcats-grid" id="subcats-grid"></div>
+      </div>
+    </div>
+    
+    <!-- Thumbnail Selection Grid -->
+    <div class="modal-overlay" id="modal" onclick="closeModal()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 id="modal-title"></h3>
+        <div class="modal-grid" id="modal-grid"></div>
+      </div>
+    </div>
+
+    <!-- Single Image Info Popup -->
+    <div class="modal-overlay" id="detail-modal" onclick="closeDetailModal()">
+      <div class="modal-content side-panel" onclick="event.stopPropagation()">
+        <div class="detail-header">
+          <h3 title="Aapke dwara selected image ka pura in-depth technical report">🔍 Analysis Details</h3>
+          <button class="close-btn" onclick="closeDetailModal()">×</button>
+        </div>
+        <div class="detail-body">
+          <div class="detail-img-container">
+            <img id="detail-img" src="" alt="Detail View" />
+          </div>
+          <div class="detail-info">
+            <div class="detail-row">
+              <span class="detail-label">File</span>
+              <span class="detail-val" id="det-filename">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Pipeline Status</span>
+              <span class="detail-val" id="det-status">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Classification</span>
+              <span class="detail-val highlight" id="det-label">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">CLIP Certainty</span>
+              <span class="detail-val" id="det-confidence">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Source System</span>
+              <span class="detail-val" id="det-source">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Dimensions</span>
+              <span class="detail-val" id="det-res">—</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Domain</span>
+              <span class="detail-val" id="det-domain">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Javscript Logic ─────────────────────────────────────── -->
+    <script>
+      const REFRESH_INTERVAL = 4000;
+      let domainData = [];
+
+      function updateClock() {
+        document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+      }
+      setInterval(updateClock, 1000); updateClock();
+
+      async function loadStats() {
+        try {
+          const r = await fetch("/api/stats"); const d = await r.json();
+          document.getElementById("stat-raw").textContent = d.total_raw.toLocaleString();
+          document.getElementById("stat-labeled").textContent = d.total_labeled.toLocaleString();
+          document.getElementById("stat-review").textContent = d.total_review.toLocaleString();
+          document.getElementById("stat-rejected").textContent = d.total_rejected.toLocaleString();
+          document.getElementById("stat-uploaded").textContent = d.total_uploaded.toLocaleString();
+          document.getElementById("stat-domains").textContent = d.domains + " / " + d.categories;
+        } catch(e) {}
+      }
+
+      async function loadConfidence() {
+        try {
+          const r = await fetch("/api/confidence"); const d = await r.json();
+          const total = d.high + d.medium + d.low || 1;
+          document.getElementById("bar-high").style.width = (d.high/total)*100+"%";
+          document.getElementById("bar-med").style.width = (d.medium/total)*100+"%";
+          document.getElementById("bar-low").style.width = (d.low/total)*100+"%";
+          document.getElementById("count-high").textContent = d.high;
+          document.getElementById("count-med").textContent = d.medium;
+          document.getElementById("count-low").textContent = d.low;
+        } catch(e) {}
+      }
+
+      async function loadDomains() {
+        try {
+          const r = await fetch("/api/domains");
+          domainData = await r.json();
+          const list = document.getElementById("domain-list");
+          const select = document.getElementById("domain-scope");
+          
+          select.innerHTML = '<option value="">All Domains</option>';
+          list.innerHTML = domainData.map(d => {
+            select.innerHTML += `<option value="${d.key}">${d.icon} ${d.label}</option>`;
+            const total = d.raw + d.labeled;
+            const pct = d.raw > 0 ? Math.round((d.labeled / Math.max(d.raw, 1))*100) : 0;
+            return `
+              <div class="domain-card" onclick="openDomainSubcats('${d.key}')" title="Is industry domain (${d.label}) ke categories aur images browse karne ke liye click karein">
+                <div class="domain-icon">${d.icon}</div>
+                <div class="domain-meta">
+                  <span class="domain-name">${d.label}</span>
+                  <span class="domain-sub-count">${d.subcategories.length} categories</span>
+                </div>
+                <div class="domain-right">
+                  <span class="domain-pct">${d.labeled > 0 && d.raw === 0 ? "DONE" : pct + "%"}</span>
+                  <div class="progress-track">
+                    <div class="progress-fill" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
+        } catch(e) {}
+      }
+
+      async function loadActivity() {
+        try {
+          const r = await fetch("/api/activity?limit=25");
+          const rows = await r.json();
+          const feed = document.getElementById("activity-feed");
+          if(rows.length===0){ feed.innerHTML = '<div class="empty">No recent activity</div>'; return; }
+          
+          feed.innerHTML = rows.map(r => {
+            const conf = parseFloat(r.confidence_score||0);
+            const status = r.status || "";
+            let cls = "status-accepted", icon = "✅";
+            if (status === "review") { cls = "status-review"; icon = "👁️"; }
+            else if (status === "rejected") { cls = "status-rejected"; icon = "❌"; }
+            else if (status === "accepted_gpt") { cls = "status-gpt"; icon = "🧠"; }
+            
+            return `
+              <div class="activity-row ${cls}" title="Is file ko abhi recent time me extract kiya styles class= ${r.predicted_label}">
+                <span class="act-icon">${icon}</span>
+                <span class="act-file" title="${r.filename}">${r.filename}</span>
+                <span class="act-label">${r.predicted_label||"?"}</span>
+                <span class="act-conf">${(conf*100).toFixed(1)}%</span>
+              </div>`;
+          }).join("");
+        } catch(e) {}
+      }
+
+      async function loadLogs() {
+        try {
+          const src = document.getElementById("log-source").value;
+          const r = await fetch("/api/logs?source="+src);
+          const lines = await r.json();
+          const lv = document.getElementById("log-view");
+          lv.textContent = lines.join("\n") || "No logs available.";
+        } catch(e) {}
+      }
+
+      async function checkPipelineStatus() {
+        try {
+          const r = await fetch("/api/pipeline/status");
+          const d = await r.json();
+          const badge = document.getElementById("pipeline-badge");
+          const dot = document.getElementById("pipeline-status-dot");
+          if(d.status === "running") {
+            badge.textContent = "Processing";
+            dot.className = "pipeline-dot running";
+          } else {
+            badge.textContent = "Idle";
+            dot.className = "pipeline-dot";
+          }
+        } catch(e) {}
+      }
+
+      async function startPipeline(mode) {
+        const domain = document.getElementById("domain-scope").value || undefined;
+        try {
+          const r = await fetch("/api/pipeline/start", {
+            method: "POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({mode, domain})
+          });
+          const d = await r.json();
+          if(d.error) alert(d.error); else checkPipelineStatus();
+        } catch(e){ alert("Error:"+e); }
+      }
+
+      async function stopPipeline() { await fetch("/api/pipeline/stop", {method: "POST"}); checkPipelineStatus(); }
+
+      async function loadSystemStatus() {
+        try {
+          const r = await fetch("/api/system-status"); const d = await r.json();
+          const badgeIcon = document.getElementById("notif-badge");
+          if(d.unread_notifications > 0){
+             badgeIcon.textContent = d.unread_notifications;
+             badgeIcon.classList.add("active");
+          } else { badgeIcon.classList.remove("active"); }
+          
+          document.getElementById("api-status-grid").innerHTML = d.api_keys.map(k => `
+            <div class="api-item ${k.active ? 'active':'inactive'}" title="Agar active hai, to is service ka functionality pipeline me bind kar diya gya hai">
+              <span class="api-name">${k.service}</span>
+              <span class="api-count">${k.count} keys stored</span>
+            </div>
+          `).join("");
+
+          document.getElementById("folder-status-list").innerHTML = d.folders.map(f => `
+            <div class="folder-row">
+              <span class="folder-name">${f.name}</span>
+              <span class="folder-count">${f.count.toLocaleString()} img</span>
+            </div>
+          `).join("");
+        } catch(e) {}
+      }
+
+      // YOLO Render Framework
+      async function loadYOLOViewer() {
+          try {
+              const r_stats = await fetch("/api/yolo/stats");
+              const stats = await r_stats.json();
+              document.getElementById("yolo-stats-badge").textContent = `${stats.labels} Checked / ${stats.images} Sourced`;
+              
+              const r = await fetch("/api/yolo/data");
+              const data = await r.json();
+              const grid = document.getElementById("yolo-grid");
+              
+              if (data.length === 0) {
+                  grid.innerHTML = '<div class="yolo-empty" title="Pehle pipeline se YOLO run karo!">No objects detected. Run YOLO object detection.</div>';
+                  return;
+              }
+              
+              grid.innerHTML = "";
+              data.forEach(item => {
+                  const wrapper = document.createElement("div");
+                  wrapper.className = "yolo-item-wrapper";
+                  wrapper.setAttribute("title", `Model ne image: ${item.filename} par ${item.boxes.length} objects search kiye.`);
+                  
+                  const img = new Image();
+                  img.src = item.url;
+                  
+                  const fName = document.createElement("div");
+                  fName.className = "yolo-item-filename";
+                  fName.textContent = item.filename;
+                  
+                  img.onload = () => {
+                      item.boxes.forEach(box => {
+                          const boxEl = document.createElement("div");
+                          boxEl.style.position = "absolute";
+                          boxEl.style.border = "1.5px solid #0d9488";
+                          boxEl.style.backgroundColor = "rgba(13, 148, 136, 0.1)";
+                          boxEl.style.boxSizing = "border-box";
+                          
+                          const leftPct = (box.x - box.w / 2) * 100;
+                          const topPct = (box.y - box.h / 2) * 100;
+                          boxEl.style.left = leftPct + "%";
+                          boxEl.style.top = topPct + "%";
+                          boxEl.style.width = (box.w * 100) + "%";
+                          boxEl.style.height = (box.h * 100) + "%";
+                          
+                          const lbl = document.createElement("span");
+                          lbl.textContent = box.class;
+                          lbl.style.position = "absolute";
+                          lbl.style.top = "-18px";
+                          lbl.style.left = "-1.5px";
+                          lbl.style.background = "#0d9488";
+                          lbl.style.color = "#fff";
+                          lbl.style.fontSize = "9px";
+                          lbl.style.fontWeight = "600";
+                          lbl.style.padding = "2px 5px";
+                          lbl.style.borderRadius = "3px 3px 3px 0";
+                          lbl.style.whiteSpace = "nowrap";
+                          
+                          boxEl.appendChild(lbl);
+                          wrapper.appendChild(boxEl);
+                      });
+                  };
+                  wrapper.appendChild(img);
+                  wrapper.appendChild(fName);
+                  grid.appendChild(wrapper);
+              });
+          } catch(e) { console.error("YOLO", e); }
+      }
+
+      /* Modals */
+      function openDomainSubcats(domainKey) {
+          const domain = domainData.find(d => d.key === domainKey);
+          if(!domain) return;
+          document.getElementById("subcats-title").textContent = domain.icon + " " + domain.label + " Subcategories";
+          document.getElementById("subcats-grid").innerHTML = domain.subcategories.map(s => `
+            <div class="subcat-tile" onclick="event.stopPropagation(); openThumbnails('${domainKey}', '${s.key}')">
+                <span class="subcat-icon">${s.icon}</span>
+                <span class="subcat-name">${s.key.replace(/_/g, " ")}</span>
+                <div class="subcat-counts">
+                    <span class="badge raw">${s.raw}</span>
+                    <span class="badge labeled">${s.labeled} ✅</span>
+                </div>
+            </div>
+          `).join("");
+          document.getElementById("subcats-modal").classList.add("show");
+      }
+      function closeSubcatsModal() { document.getElementById("subcats-modal").classList.remove("show"); }
+      
+      async function openThumbnails(domain, subcat) {
+          document.getElementById("modal-title").textContent = subcat.replace(/_/g, ' ').toUpperCase() + " Details";
+          const r = await fetch("/api/thumbnails/" + domain + "/" + subcat);
+          const imgs = await r.json();
+          const grid = document.getElementById("modal-grid");
+          if(imgs.length===0){ grid.innerHTML = '<div class="empty">No images logged</div>'; }
+          else {
+              grid.innerHTML = imgs.map(i => `
+                  <div class="thumb-item" onclick="openDetail('${i.name}', '${i.url}')">
+                      <img src="${i.url}" loading="lazy">
+                      <div class="thumb-overlay">Analyze</div>
+                  </div>`).join("");
+          }
+          document.getElementById("modal").classList.add("show");
+      }
+      function closeModal() { document.getElementById("modal").classList.remove("show"); }
+
+      async function openDetail(filename, imgUrl) {
+          document.getElementById("detail-img").src = imgUrl;
+          document.getElementById("det-filename").textContent = filename;
+          try {
+              const r = await fetch("/api/image-detail?filename=" + filename);
+              const d = await r.json();
+              document.getElementById("det-status").innerHTML = `<span class="badge ${d.status||'raw'}">${d.status||'raw'}</span>`;
+              document.getElementById("det-label").textContent = d.predicted_label || d.category || "N/A";
+              document.getElementById("det-confidence").textContent = d.confidence_score !== "n/a" ? (parseFloat(d.confidence_score)*100).toFixed(1)+"%" : "N/A";
+              document.getElementById("det-source").textContent = d.source || "System Scraped";
+              document.getElementById("det-res").textContent = d.resolution || "—";
+              document.getElementById("det-domain").textContent = d.domain || "—";
+          } catch{}
+          document.getElementById("detail-modal").classList.add("show");
+      }
+      function closeDetailModal() { document.getElementById("detail-modal").classList.remove("show"); }
+
+      // Notifications
+      const notifDrawer = document.getElementById("notif-drawer");
+      document.getElementById("notif-trigger").onclick = (e) => {
+          if(e.target.closest('.clear-all')) return;
+          notifDrawer.classList.toggle("open");
+          if(notifDrawer.classList.contains("open")){ loadNotifications(); fetch("/api/notifications/read", {method:"POST"}); document.getElementById("notif-badge").classList.remove("active"); }
+      };
+      document.addEventListener('click', (e) => { if(!document.getElementById("notif-trigger").contains(e.target)) notifDrawer.classList.remove("open"); });
+      
+      async function loadNotifications() {
+          const r = await fetch("/api/notifications"); const d = await r.json();
+          const list = document.getElementById("notif-list");
+          if(d.length===0){ list.innerHTML='<div class="notif-empty">No alerts triggered</div>'; return; }
+          list.innerHTML = d.map(n => `
+            <div class="notif-item ${n.read ? '' : 'unread'}">
+                <div class="notif-icon ${n.level.toLowerCase()}">!</div>
+                <div class="notif-content">
+                    <span class="notif-title">${n.title}</span><span class="notif-msg">${n.message}</span>
+                    <span class="notif-time">${n.timestamp}</span>
+                </div>
+            </div>
+          `).join("");
+      }
+      async function clearNotifs(e) {
+          e.stopPropagation(); if(!confirm("Wipe logs?")) return;
+          await fetch("/api/notifications/clear", {method:"POST"}); loadNotifications();
+      }
+
+      function refreshAll() {
+          loadStats(); loadSystemStatus(); loadConfidence(); loadDomains();
+          loadActivity(); loadLogs(); checkPipelineStatus(); loadYOLOViewer();
+      }
+      refreshAll(); setInterval(refreshAll, REFRESH_INTERVAL);
+    </script>
+  </body>
+</html>

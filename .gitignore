@@ -1,0 +1,37 @@
+# Data (Images & Metadata)
+dataset/
+labeled_dataset/
+yolo_dataset/
+static/images/
+test_hf/
+yolov8s-world.pt
+yolov8s.pt
+
+# Sensitive Info
+.env
+frontend/.env.local
+*.log
+
+# Training Artifacts
+runs/
+training.log
+auto_label.log
+dataset_generation.log
+
+# Node.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+.pytest_cache/
+
+# System
+.DS_Store
+Thumbs.db
+desktop.ini

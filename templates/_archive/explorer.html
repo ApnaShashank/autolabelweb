@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoLabel — Gallery Explorer</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      .gallery-tabs {
+        display: flex; gap: 10px; margin-bottom: 24px;
+        background: var(--bg-card); padding: 12px 20px;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        box-shadow: var(--shadow);
+      }
+      .tab-btn {
+        padding: 8px 16px; border-radius: 6px; border: none;
+        background: var(--bg); color: var(--text-sub);
+        font-weight: 600; cursor: pointer; transition: all 0.2s;
+      }
+      .tab-btn:hover { background: var(--border); color: var(--text); }
+      .tab-btn.active { background: var(--accent); color: #fff; }
+
+      .gallery-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 16px; align-items: start;
+      }
+      
+      .gallery-item {
+        background: var(--bg-card); border: 1px solid var(--border);
+        border-radius: 8px; overflow: hidden; box-shadow: var(--shadow);
+        cursor: pointer; transition: transform 0.2s; position: relative;
+      }
+      .gallery-item:hover { transform: scale(1.03); border-color: var(--accent); }
+      
+      .gallery-item img {
+        width: 100%; display: block; object-fit: cover; aspect-ratio: 1;
+      }
+      
+      .gallery-item-label {
+        padding: 8px 10px; font-size: 11px; font-weight: 600;
+        color: var(--text-sub); white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; border-top: 1px solid var(--border);
+      }
+      
+      .gallery-empty {
+        grid-column: 1 / -1; padding: 60px; text-align: center;
+        color: var(--text-dim); background: var(--bg-card);
+        border: 1px dashed var(--border-strong); border-radius: var(--radius);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <!-- ─── Sidebar ─────────────────────────────────────────── -->
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">🖼️</div>
+            <div>
+              <h1 title="AutoLabel Analytics">AutoLabel</h1>
+              <p title="Poore local disk system me upload hui images yaha browse karein">Image Explorer</p>
+            </div>
+          </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+          <div class="nav-section-label">Main</div>
+          <a href="/" class="nav-item" title="Dashboard home par waapas jaane ke liye click kare"><span class="nav-icon">📊</span> Dashboard</a>
+          
+          <div class="nav-section-label">Applications</div>
+          <a href="/explorer" class="nav-item active" title="Bina pipeline rokey, folders browse karne ki jagah"><span class="nav-icon">🔍</span> Gallery Explorer</a>
+          <a href="/studio" class="nav-item" title="Interactive bounding box studio for fine-tuning"><span class="nav-icon">🖌️</span> Review Studio</a>
+          
+          <div class="nav-section-label">Dashboard Sections</div>
+          <a href="/#stats-anchor" class="nav-item"><span class="nav-icon">📈</span> Analytics</a>
+          <a href="/#pipeline-anchor" class="nav-item"><span class="nav-icon">🎮</span> Pipeline Maker</a>
+          <a href="/#yolo-anchor" class="nav-item"><span class="nav-icon">🎯</span> YOLO Detections</a>
+        </nav>
+      </aside>
+
+      <!-- ─── Main Content ────────────────────────────────────── -->
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-title" title="Aapke server me mojud sabhi scraped files ki detailed visual list">Dataset Gallery Explorer</div>
+          <div class="topbar-right" style="display:flex; gap:10px; align-items:center;">
+             <button class="btn btn-yolo" onclick="launchLabelImg()" style="padding: 6px 14px;" title="LabelImg Desktop App ko open karein jaldi editing k lie">🖥️ Open LabelImg</button>
+             <span class="time-display" id="total-count-badge" title="Jo category select ki hai usmai itni ginti ki images mili hain">0 Images</span>
+          </div>
+        </header>
+
+        <div class="page-body">
+          <div class="gallery-tabs">
+            <button class="tab-btn active" onclick="loadGallery('raw')" title="Net se properly download hui images jo abhi processing ya labeling ke lie pendig me hain">📸 Raw Pool</button>
+            <button class="tab-btn" onclick="loadGallery('labeled')" title="Safalta-purvak label hui high-confidence vali images jo model training k liye ready and verify hain">✅ Labeled Output</button>
+            <button class="tab-btn" onclick="loadGallery('review')" title="Wo images jo low-confidence ki wajah se human review ke liye hold pe hain">👁️ Review Queue</button>
+            <button class="tab-btn" onclick="loadGallery('rejected')" title="CLIP model ne in images ka score low diya jiske karan dataset folder se inn files ko hata diya gya hai">❌ Rejected</button>
+          </div>
+
+          <div class="gallery-grid" id="gallery-grid">
+            <div class="gallery-empty" title="Please wait... data abhi file structure se render ho rha h">Select a category to view images.</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Image Modal -->
+    <div class="modal-overlay" id="gallery-modal" onclick="closeModal()">
+      <div class="modal-content side-panel" onclick="event.stopPropagation()">
+        <div class="detail-header">
+          <h3 id="modal-filename" title="File ka primary naam">Filename</h3>
+          <button class="close-btn" onclick="closeModal()">×</button>
+        </div>
+        <div class="detail-body">
+          <div class="detail-img-container" style="background:#000;">
+            <img id="modal-img" src="" style="width:100%; display:block; object-fit:contain;" title="Badi size me full resolution image yaha dekhein"/>
+          </div>
+          <div style="text-align:center; padding-top:10px;">
+             <a href="/studio" class="btn btn-primary" style="display:inline-flex; width:auto; text-decoration:none;" title="Direct is image ko YOLO AI system me analyze karne ke lie Studio bhej de">Open in Auto-Label Studio</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let currentFilter = "raw";
+
+      async function loadGallery(status) {
+        currentFilter = status;
+        
+        // Update tabs
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+        
+        const grid = document.getElementById("gallery-grid");
+        grid.innerHTML = '<div class="gallery-empty">Loading image data...</div>';
+        document.getElementById("total-count-badge").textContent = "Loading...";
+
+        try {
+          const res = await fetch(`/api/explorer/images?status=${status}&limit=200`);
+          const data = await res.json();
+          
+          document.getElementById("total-count-badge").textContent = `${data.length} Images Loaded`;
+          
+          if (data.length === 0) {
+            grid.innerHTML = `<div class="gallery-empty">No images found in the '${status}' category.</div>`;
+            return;
+          }
+          
+          grid.innerHTML = data.map(img => `
+            <div class="gallery-item" onclick="openModal('${img.url}', '${img.name}')" title="Badi window me open karne ke liye image pe click karain">
+              <img src="${img.url}" loading="lazy" alt="${img.name}" />
+              <div class="gallery-item-label">${img.name}</div>
+            </div>
+          `).join('');
+          
+        } catch(e) {
+          grid.innerHTML = `<div class="gallery-empty" style="color:var(--red);">Failed to load images. Backend error.</div>`;
+        }
+      }
+
+      function openModal(url, filename) {
+        document.getElementById("modal-img").src = url;
+        document.getElementById("modal-filename").textContent = filename;
+        document.getElementById("gallery-modal").classList.add("show");
+      }
+      function closeModal() { document.getElementById("gallery-modal").classList.remove("show"); }
+
+      async function launchLabelImg() {
+          try {
+              const res = await fetch("/api/launch-labelimg", {method: "POST"});
+              const data = await res.json();
+              if(data.error) alert("Error launching LabelImg: " + data.error);
+          } catch(e) { alert("Network Error: " + e); }
+      }
+
+      // Initial load
+      document.addEventListener("DOMContentLoaded", () => {
+         document.querySelector(".tab-btn").click();
+      });
+    </script>
+  </body>
+</html>

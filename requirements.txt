@@ -1,0 +1,5 @@
+requests
+opencv-python
+pillow
+duckduckgo-search
+icrawler
